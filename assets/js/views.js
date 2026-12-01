@@ -562,7 +562,7 @@ function viewSettings() {
       '<div class="card card-pad center">' +
         '<div class="brand-mark" style="margin:0 auto 10px">' + ic('bowl') + '</div>' +
         '<div class="bn" style="font-weight:600">MessMate</div>' +
-        '<div class="tiny muted bn" style="margin-top:3px">মেস লাইফের সব হিসাব এক জায়গায় · v1.1</div>' +
+        '<div class="tiny muted bn" style="margin-top:3px">মেস লাইফের সব হিসাব এক জায়গায় · v1.2</div>' +
         '<div class="tiny muted bn" style="margin-top:8px">ডেটা আপনার ফোনেই থাকে। Google Sheet যুক্ত করলে সেখানেও কপি হয়।</div>' +
       '</div>' +
     '</div>';

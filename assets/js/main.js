@@ -203,6 +203,10 @@ document.addEventListener('click', e => {
       openHelp();
       break;
 
+    case 'sync-help':
+      openSyncHelp();
+      break;
+
     case 'export-csv':
       exportCSV();
       break;
@@ -261,10 +265,12 @@ function onSettingChange(e) {
   const t = e.target.closest('[data-set]');
   if (!t) return;
   const k = t.dataset.set;
-  DB.settings[k] = t.value;
   if (k === 'sheetUrl') {
+    DB.settings.sheetUrl = normalizeSheetUrl(t.value);
     DB.meta.lastSync = 0;
     DB.meta.syncStatus = 'idle';
+  } else {
+    DB.settings[k] = t.value;
   }
   saveDB(true);
   if (k === 'messName' || k === 'userName') updateBrand();

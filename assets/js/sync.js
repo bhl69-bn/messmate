@@ -4,8 +4,9 @@
 
 let syncTimer = null;
 let syncing = false;
+const SYNC_VERSION = '1.2';
 
-function sheetUrl() { return (DB.settings.sheetUrl || '').trim(); }
+function sheetUrl() { return normalizeSheetUrl(DB.settings.sheetUrl || ''); }
 
 function setSyncBusy(on) {
   const b = $('#syncBtn');
@@ -151,7 +152,7 @@ async function syncNow(silent) {
     DB.meta.syncStatus = 'ok';
     saveDB(true);
     updateSyncDot();
-    if (!silent) toast(result.verified ? 'Google Sheet এ সিঙ্ক হয়েছে' : 'শিটে পাঠানো হয়েছে');
+    if (!silent) toast(result.verified ? 'Google Sheet এ সিঙ্ক হয়েছে' : 'শিটে পাঠানো হয়েছে — Google Sheet খুলে দেখুন');
     if (UI.view === 'settings') render();
   } catch (err) {
     DB.meta.syncStatus = 'err';
@@ -176,7 +177,13 @@ async function postSnapshot(url, payload) {
   } catch (err) {
     // ব্রাউজার রেসপন্স পড়তে দিল না (CORS) — তবুও ডেটা পৌঁছে দিই।
     await fetch(url, { method: 'POST', mode: 'no-cors', headers, body });
-    return { verified: false };
+    // JSONP দিয়ে যাচাই করি ডেটা সত্যিই পৌঁছেছে কি না
+    let verified = false;
+    try {
+      const p = await jsonpPing(url, DB.settings.sheetToken, 7000);
+      verified = !!(p && p.ok);
+    } catch (e) { verified = false; }
+    return { verified };
   }
 
   let data = null;
@@ -184,16 +191,35 @@ async function postSnapshot(url, payload) {
 
   if (data && data.ok === true) return { verified: true, data };
   if (data && data.ok === false) throw new Error(data.error || 'শিট সার্ভার সমস্যা');
-  throw new Error('শিট থেকে সঠিক উত্তর আসেনি — ডিপ্লয়মেন্টে access "Anyone" আছে কি না দেখুন');
+  throw new Error('শিট থেকে সঠিক উত্তর আসেনি — Apps Script-এ Access "Anyone" আছে কি না দেখুন');
+}
+
+/* ---------- URL helpers ---------- */
+function normalizeSheetUrl(u) {
+  let s = String(u == null ? '' : u).trim();
+  s = s.replace(/^["'<]+|["'>]+$/g, '');
+  s = s.replace(/[\u200B-\u200D\uFEFF]/g, '');
+  const m = s.match(/^(https:\/\/script\.google\.com(?:\/a\/[^/]+)?\/macros\/s\/[A-Za-z0-9_-]+\/)(exec|dev)(?:[?#].*)?$/);
+  if (m) return m[1] + m[2];
+  return s;
+}
+
+function checkSheetUrl(url) {
+  if (/\/dev\/?$/.test(url)) {
+    throw new Error('/dev লিংক কাজ করবে না — /exec লিংক দিন');
+  }
+  if (!/^https:\/\/script\.google\.com(?:\/a\/[^/]+)?\/macros\/s\/[^/]+\/exec$/.test(url)) {
+    throw new Error('URL-টা ঠিক দেখাচ্ছে না — …/macros/s/…/exec ফরম্যাটে দিন');
+  }
 }
 
 /* ---------- connection test (JSONP first, fetch fallback) ---------- */
-function jsonpPing(url, token) {
+function jsonpPing(url, token, timeoutMs) {
   return new Promise(function (resolve, reject) {
     const cb = '__mmPing' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const s = document.createElement('script');
     let done = false;
-    const timer = setTimeout(function () { finish(new Error('সময় শেষ হয়েছে')); }, 12000);
+    const timer = setTimeout(function () { finish(new Error('সময় শেষ হয়েছে')); }, timeoutMs || 10000);
 
     function finish(err, data) {
       if (done) return;
@@ -212,27 +238,72 @@ function jsonpPing(url, token) {
   });
 }
 
-async function fetchPing(url, token) {
+async function fetchPing(url, token, timeoutMs) {
   const sep = url.indexOf('?') >= 0 ? '&' : '?';
-  const res = await fetch(url + sep + 'action=ping&token=' + encodeURIComponent(token || ''), {
-    method: 'GET', redirect: 'follow'
-  });
-  return JSON.parse(await res.text());
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs || 10000) : null;
+  try {
+    const res = await fetch(url + sep + 'action=ping&token=' + encodeURIComponent(token || ''), {
+      method: 'GET', redirect: 'follow', cache: 'no-store',
+      signal: ctrl ? ctrl.signal : undefined
+    });
+    return JSON.parse(await res.text());
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function probeReachable(url) {
+  try {
+    await fetch(url + (url.indexOf('?') >= 0 ? '&' : '?') + 'action=ping&probe=' + Date.now(), {
+      method: 'GET', mode: 'no-cors', cache: 'no-store'
+    });
+    return true;
+  } catch (e) { return false; }
 }
 
 async function testConnection() {
-  const url = sheetUrl();
+  const url = normalizeSheetUrl(sheetUrl());
   if (!url) { toast('আগে Google Sheet URL দিন', 'err'); return; }
+
+  if (url !== DB.settings.sheetUrl) {
+    DB.settings.sheetUrl = url;
+    saveDB(true);
+  }
+
   setSyncBusy(true);
   try {
-    let data;
-    try { data = await jsonpPing(url, DB.settings.sheetToken); }
-    catch (e) { data = await fetchPing(url, DB.settings.sheetToken); }
+    checkSheetUrl(url);
 
-    if (data && data.ok) toast('কানেকশন ঠিক আছে');
-    else throw new Error((data && data.error) || 'ভুল উত্তর');
+    let data = null;
+    try {
+      data = await jsonpPing(url, DB.settings.sheetToken, 9000);
+    } catch (e) {
+      data = await fetchPing(url, DB.settings.sheetToken, 9000);
+    }
+
+    if (data && data.ok) {
+      DB.meta.syncStatus = 'ok';
+      saveDB(true);
+      updateSyncDot();
+      if (UI.view === 'settings') render();
+      if (!data.version || data.version !== SYNC_VERSION) {
+        toast('কানেকশন আছে, তবে স্ক্রিপ্ট পুরোনো — নতুন Code.gs দিয়ে আবার Deploy করুন', 'err');
+      } else {
+        toast('কানেকশন ঠিক আছে');
+        if (typeof closeSheet === 'function' && document.querySelector('.sheet-title') &&
+            document.querySelector('.sheet-title').textContent.indexOf('টেস্ট ব্যর্থ') === 0) closeSheet();
+      }
+    } else {
+      throw new Error((data && data.error) || 'ভুল উত্তর');
+    }
   } catch (err) {
-    toast('কানেকশন ব্যর্থ: ' + (err.message || 'URL ঠিক আছে কি না দেখুন'), 'err');
+    const reachable = await probeReachable(url);
+    const msg = reachable
+      ? 'স্ক্রিপ্টে পৌঁছানো যাচ্ছে, কিন্তু উত্তর পড়া যাচ্ছে না — Apps Script → Deploy → Access: Anyone করে নতুন version দিন'
+      : 'স্ক্রিপ্টে পৌঁছানো যাচ্ছে না — লিংক আর ইন্টারনেট দেখুন';
+    toast('কানেকশন ব্যর্থ: ' + (err.message && err.message !== 'Failed to fetch' ? err.message : msg), 'err');
+    openSyncHelp();
   } finally {
     setSyncBusy(false);
   }

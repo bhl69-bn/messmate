@@ -1,5 +1,5 @@
 /* MessMate service worker — offline app shell (network-first) */
-const CACHE = 'messmate-v5';
+const CACHE = 'messmate-v6';
 const ASSETS = [
   './',
   './index.html',

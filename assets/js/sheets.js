@@ -514,7 +514,31 @@ function openHelp() {
       '<div class="card card-pad" style="margin-top:16px;box-shadow:none">' +
         '<div class="tiny muted bn">কোডে চাইলে একটা সিক্রেট টোকেন বসাতে পারবেন। অ্যাপের টোকেন ঘরে আর স্ক্রিপ্টের <code>SYNC_TOKEN</code> এ একই মান দিলে শুধু আপনার অ্যাপই শিটে লিখতে পারবে।</div>' +
       '</div>' +
+      '<div class="tiny muted bn" style="margin-top:12px">নেটলিফাই/হোস্টিংয়ে টেস্ট ফেল করলে <button class="btn btn-sm btn-ghost" type="button" data-act="sync-help" style="padding:0 6px">সমাধান দেখুন</button></div>' +
       '<button class="btn btn-primary btn-block" type="button" data-act="close-sheet" style="margin-top:16px">বুঝেছি</button>'
+  });
+}
+
+function openSyncHelp() {
+  openSheet({
+    title: 'টেস্ট ব্যর্থ — কী করবেন',
+    body: '' +
+      '<ol class="steps-list" style="padding:0;margin:0">' +
+        '<li><b>Apps Script → Deploy → Manage deployments</b> → পেন্সিল (✏️) আইকনে ক্লিক করুন।</li>' +
+        '<li><b>Version: New version</b> সিলেক্ট করুন। কোড বদলানোর পরে পুরোনো version চলতে থাকে — এটাই সবচেয়ে সাধারণ কারণ।</li>' +
+        '<li><b>Who has access: Anyone</b> রাখুন — <i>Anyone with Google account</i> নয়। তারপর <b>Deploy</b>।</li>' +
+        '<li>URL শেষে <b>/exec</b> আছে কি না দেখুন। <b>/dev</b> লিংক কাজ করবে না।</li>' +
+        '<li>ব্রাউজারের <b>incognito</b> ট্যাবে ওই URL খুলুন। <code>{"ok":true,...}</code> দেখালে সব ঠিক; লগইন পেজ এলে access ভুল।</li>' +
+        '<li>Brave / uBlock / AdGuard থাকলে <b>script.google.com</b> allow করুন — এরা JSONP ব্লক করে।</li>' +
+        '<li>Netlify-তে নতুন করে deploy করলে <b>Ctrl+Shift+R</b> দিয়ে হার্ড রিফ্রেশ করুন, যাতে পুরোনো কোড ক্যাশে না থাকে।</li>' +
+      '</ol>' +
+      '<div class="card card-pad" style="margin-top:16px;box-shadow:none">' +
+        '<div class="tiny muted bn">লোকাল <code>file://</code>-এ টেস্ট পাস করলেও হোস্টিংয়ে ফেল হতে পারে — Apps Script ব্রাউজারে CORS হেডার দেয় না, তাই অ্যাপ JSONP দিয়ে যাচাই করে। দুটোই ফেল করলে উপরের ধাপগুলোর কোনো একটা মিসিং।</div>' +
+      '</div>' +
+      '<div style="display:flex;gap:8px;margin-top:16px">' +
+        '<button class="btn btn-ghost" type="button" data-act="close-sheet" style="flex:1">বন্ধ</button>' +
+        '<button class="btn btn-primary" type="button" data-act="test" style="flex:1">আবার টেস্ট</button>' +
+      '</div>'
   });
 }
 

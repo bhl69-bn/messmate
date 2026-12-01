@@ -42,6 +42,7 @@ function doGet(e) {
     payload = {
       ok: true,
       app: 'MessMate',
+      version: '1.2',
       message: 'MessMate sync endpoint is live.',
       time: new Date().toISOString()
     };
