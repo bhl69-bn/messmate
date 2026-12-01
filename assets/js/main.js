@@ -10,7 +10,7 @@ function go(view) {
   UI.view = view;
   UI.filter = 'all';
   render();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  window.scrollTo({ top: 0, behavior: 'auto' });
 }
 
 function updateRatePreview() {
@@ -261,10 +261,18 @@ document.addEventListener('submit', e => {
 });
 
 /* ---------- settings inputs ---------- */
+let settingSaveTimer = null;
+function flushSettingSave() {
+  clearTimeout(settingSaveTimer);
+  settingSaveTimer = null;
+  saveDB(true);
+}
+
 function onSettingChange(e) {
   const t = e.target.closest('[data-set]');
   if (!t) return;
   const k = t.dataset.set;
+  const isText = k === 'messName' || k === 'userName' || k === 'sheetUrl' || k === 'sheetToken';
   if (k === 'sheetUrl') {
     DB.settings.sheetUrl = normalizeSheetUrl(t.value);
     DB.meta.lastSync = 0;
@@ -272,10 +280,16 @@ function onSettingChange(e) {
   } else {
     DB.settings[k] = t.value;
   }
-  saveDB(true);
+  if (isText) {
+    clearTimeout(settingSaveTimer);
+    settingSaveTimer = setTimeout(() => { settingSaveTimer = null; saveDB(true); }, 400);
+  } else {
+    saveDB(true);
+  }
   if (k === 'messName' || k === 'userName') updateBrand();
   if (k === 'sheetUrl' || k === 'sheetToken') updateSyncDot();
 }
+window.addEventListener('pagehide', () => { if (settingSaveTimer) flushSettingSave(); });
 document.addEventListener('input', onSettingChange);
 document.addEventListener('change', onSettingChange);
 

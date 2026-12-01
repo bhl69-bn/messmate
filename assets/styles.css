@@ -100,7 +100,6 @@ body {
   background: var(--bg);
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
 }
 
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -990,3 +989,45 @@ html[data-theme="light"] input[type="date"]::-webkit-calendar-picker-indicator {
   .stat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .donut { width: 148px; height: 148px; }
 }
+
+/* =========================================================
+   Mobile performance pass
+   ফোনে blur/backdrop-filter প্রতিটি ফ্রেমে ক্যামেরা-সদৃশ
+   পুনরায় হিসাব করে — স্ক্রলে জ্যাংকের মূল কারণ। বড় পর্দায়
+   গ্লাস এফেক্ট অটুট, ফোনে হালকা ট্রান্সলুসেন্ট ব্যাকগ্রাউন্ড।
+   ========================================================= */
+@media (max-width: 899px) {
+  .blob { filter: none; }
+
+  .card,
+  .stat,
+  .icon-btn,
+  .hero-status,
+  .manager-cta,
+  .topbar,
+  .tabbar-inner,
+  .sheet-backdrop,
+  .toast {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  /* blur ছাড়া গভীরতা ধরে রাখতে হালকা গ্রেডিয়েন্ট */
+  .card {
+    background: linear-gradient(180deg, rgba(255, 255, 255, .075), rgba(255, 255, 255, .038));
+  }
+  html[data-theme="light"] .card {
+    background: linear-gradient(180deg, rgba(255, 255, 255, .94), rgba(255, 255, 255, .84));
+  }
+  .stat, .manager-cta { background: var(--surface); }
+
+  .topbar { background: color-mix(in srgb, var(--bg) 94%, transparent); }
+  .tabbar-inner { background: color-mix(in srgb, var(--surface-solid) 96%, transparent); }
+
+  /* ভিউ বদলানোর সময় পুরো লিস্ট আবার composite না হয়ে শুধু fade */
+  .view { animation: viewFade 130ms var(--ease); }
+}
+@keyframes viewFade { from { opacity: .35; } to { opacity: 1; } }
+
+/* ট্যাপে ৩০০ms বিলম্ব ও নীল ফ্ল্যাশ বন্ধ */
+button, .entry, .tab, .cat, .add-item { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }

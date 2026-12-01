@@ -1,5 +1,5 @@
-/* MessMate service worker — offline app shell (network-first) */
-const CACHE = 'messmate-v6';
+/* MessMate service worker — fast repeat loads (stale-while-revalidate) */
+const CACHE = 'messmate-v8';
 const ASSETS = [
   './',
   './index.html',
@@ -36,16 +36,38 @@ self.addEventListener('fetch', event => {
   const url = new URL(req.url);
   if (url.origin !== location.origin) return; // fonts & sync go straight to the network
 
-  event.respondWith(
-    fetch(req).then(res => {
-      const copy = res.clone();
-      caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
+  // পেজ নেভিগেশন: নেটওয়ার্ক আগে, না পেলে ক্যাশে
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      fetch(req).then(res => {
+        const copy = res.clone();
+        caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
+        return res;
+      }).catch(() => caches.match('./index.html'))
+    );
+    return;
+  }
+
+  // স্ট্যাটিক ফাইল: ক্যাশে থাকলে সঙ্গে সঙ্গে দাও, ব্যাকগ্রাউন্ডে আপডেট
+  event.respondWith((async () => {
+    const cached = await caches.match(req);
+    const network = fetch(req).then(res => {
+      if (res && res.status === 200) {
+        const copy = res.clone();
+        caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
+      }
       return res;
-    }).catch(async () => {
-      const hit = await caches.match(req);
-      if (hit) return hit;
-      if (req.mode === 'navigate') return caches.match('./index.html');
-      return Response.error();
-    })
-  );
+    });
+
+    if (cached) {
+      network.catch(() => {});
+      return cached;
+    }
+    try {
+      return await network;
+    } catch (e) {
+      const fallback = await caches.match(req, { ignoreSearch: true });
+      return fallback || Response.error();
+    }
+  })());
 });
