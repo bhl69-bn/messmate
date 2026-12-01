@@ -574,11 +574,14 @@ function viewSettings() {
         toggleRowHTML('মেস ম্যানেজার মোড', 'সদস্যদের মিল, জমা ও ব্যালেন্স দেখুন', 'toggle-manager', DB.settings.manager) +
         toggleRowHTML('বাংলা সংখ্যা', '১২৩৪ এর মতো বাংলা অঙ্কে দেখাবে', 'toggle-digits', DB.settings.bnDigits) +
         toggleRowHTML('মাসিক রিমাইন্ডার', 'জমা বা মিল বাকি থাকলে মনে করিয়ে দেবে', 'toggle-reminder', DB.settings.reminder) +
+        (DB.settings.manager
+          ? '<button class="setting-row" type="button" data-act="nav" data-view="manager" style="width:100%;background:none;border:0;text-align:left">' +
+              '<span style="display:flex;align-items:center;gap:11px"><span class="stat-icon green">' + ic('users') + '</span>' +
+                '<span><span class="lbl" style="display:block">মেস ম্যানেজার ভিউ</span><span class="hint">সদস্যদের পূর্ণ হিসাব দেখুন</span></span></span>' +
+              '<span class="chev muted">' + ic('chevR') + '</span>' +
+            '</button>'
+          : '') +
       '</div>' +
-      (DB.settings.manager
-        ? '<button class="btn btn-block btn-sm" type="button" data-act="nav" data-view="manager" style="margin-top:10px">' +
-            ic('users') + ' মেস ম্যানেজার ভিউ খুলুন</button>'
-        : '') +
     '</div>';
 
   return '<div class="view">' + monthNavHTML() + profile + tools + sheetCard + rateCard + appearance + dataCard + about + '</div>';

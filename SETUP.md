@@ -34,7 +34,9 @@ messmate/
 
 - **Netlify Drop** — https://app.netlify.com/drop এ `messmate` ফোল্ডারটা ড্র্যাগ করে ছেড়ে দিন। সাথে সাথে একটা লিংক পাবেন।
 - **Vercel** — `vercel` CLI দিয়ে ফোল্ডার ডিপ্লয়।
-- **GitHub Pages** — রিপোতে ফোল্ডারটা পুশ করে Settings → Pages চালু করুন।
+- **GitHub Pages** — রিপোতে ফোল্ডারটা পুশ করে Settings → Pages চালু করুন। `.github/workflows/pages.yml` থাকলে **Source: GitHub Actions** দিলে নিজেই ডিপ্লয় হবে।
+
+> **রেডি জিপ:** ফোল্ডারের ভেতরে `messmate-deploy.zip` আছে। Netlify Drop-এ শুধু এই ফাইলটা ড্র্যাগ করলেও হবে।
 
 লিংকটা ফোনের Chrome-এ খুলে **মেনু → Add to Home screen** চাপুন। তখন অ্যাপের মতো ফুলস্ক্রিনে খুলবে।
 
