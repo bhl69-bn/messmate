@@ -41,6 +41,13 @@ function donutHTML(parts, centerValue, centerLabel) {
     '</div>';
 }
 
+function statCard(icon, tone, key, val) {
+  return '<div class="stat"><div class="stat-top">' +
+    '<span class="stat-icon ' + tone + '">' + ic(icon) + '</span>' +
+    '<span class="stat-key">' + key + '</span></div>' +
+    '<div class="stat-val">' + val + '</div></div>';
+}
+
 function emptyState(icon, title, text, buttons) {
   return '' +
     '<div class="empty">' +
@@ -100,10 +107,16 @@ function groupByDate(items) {
   return out;
 }
 
+function signedMoney(n) {
+  const v = round2(num(n));
+  const sign = v < 0 ? '−' : v > 0 ? '+' : '';
+  return sign + money(Math.abs(v));
+}
+
 function entryHTML(it) {
   const amt = it.sign === 0
     ? '<div class="entry-amt">' + fmt(it.amount) + ' মিল</div>'
-    : '<div class="entry-amt ' + (it.sign > 0 ? 'pos' : 'neg') + '">' + (it.sign > 0 ? '+' : '−') + fmt(it.amount) + '</div>';
+    : '<div class="entry-amt ' + (it.sign > 0 ? 'pos' : 'neg') + '">' + signedMoney(it.sign * it.amount) + '</div>';
   return '' +
     '<button class="entry" type="button" data-act="edit" data-kind="' + it.kind + '" data-id="' + it.id + '">' +
       '<span class="entry-icon ' + it.tone + '">' + ic(it.icon) + '</span>' +
@@ -132,10 +145,10 @@ function dayGroupsHTML(items, m) {
         '<div class="day-head">' +
           '<b>' + dateLabel(g.date) + '</b>' +
           '<span class="day-total ' + (net > 0 ? 'pos' : net < 0 ? 'neg' : 'muted') + '">' +
-            (net > 0 ? '+' : '') + (net === 0 ? '' : money(net)) +
+            (net === 0 ? '৳0' : signedMoney(net)) +
           '</span>' +
         '</div>' +
-        g.items.map(entryHTML).join('') +
+        '<div class="day-list">' + g.items.map(entryHTML).join('') + '</div>' +
       '</div>';
   }).join('');
 }
@@ -191,7 +204,7 @@ function viewHome() {
       '</div>' +
       '<div class="hero-progress">' +
         '<div class="hero-progress-top"><span>জমার তুলনায় খরচ</span><span>' + dn(pct) + '%</span></div>' +
-        '<div class="progress"><i style="width:' + pct + '%"></i></div>' +
+        '<div class="progress"><i class="' + (pct >= 100 ? 'over' : '') + '" style="width:' + pct + '%"></i></div>' +
       '</div>' +
       '<div class="hero-split">' +
         '<div><span>মোট জমা</span><strong>' + money(m.depositTotal) + '</strong></div>' +
@@ -200,17 +213,12 @@ function viewHome() {
       '</div>' +
     '</section>';
 
-  const stats = '' +
-    '<div class="stat-grid">' +
-      '<div class="stat"><span class="stat-icon">' + ic('receipt') + '</span><div class="stat-body">' +
-        '<div class="stat-val">' + (m.rate > 0 ? money(m.rate) : '—') + '</div><div class="stat-key">মিল রেট</div></div></div>' +
-      '<div class="stat"><span class="stat-icon green">' + ic('bowl') + '</span><div class="stat-body">' +
-        '<div class="stat-val">' + fmt(m.myMeals) + '</div><div class="stat-key">আমার মিল</div></div></div>' +
-      '<div class="stat"><span class="stat-icon amber">' + ic('chart') + '</span><div class="stat-body">' +
-        '<div class="stat-val">' + money(m.mealCost) + '</div><div class="stat-key">মিল খরচ</div></div></div>' +
-      '<div class="stat"><span class="stat-icon rose">' + ic('receipt') + '</span><div class="stat-body">' +
-        '<div class="stat-val">' + money(m.otherTotal) + '</div><div class="stat-key">অন্যান্য খরচ</div></div></div>' +
-    '</div>';
+  const stats = '<div class="stat-grid">' +
+    statCard('receipt', '', 'মিল রেট', m.rate > 0 ? money(m.rate) : '—') +
+    statCard('bowl', 'green', 'আমার মিল', fmt(m.myMeals)) +
+    statCard('chart', 'amber', 'মিল খরচ', money(m.mealCost)) +
+    statCard('bag', 'rose', 'অন্যান্য খরচ', money(m.otherTotal)) +
+  '</div>';
 
   const rateHint = m.needsRate
     ? '<div class="card card-pad" style="margin-top:12px;border-color:rgba(251,191,36,.35);background:rgba(251,191,36,.07)">' +
@@ -350,7 +358,7 @@ function viewMeals() {
             '<span class="entry-icon green">' + ic('bowl') + '</span>' +
             '<span class="entry-main"><span class="entry-title">' + dateLabel(x.date) + '</span>' +
               '<span class="entry-sub">' + (bits.join(' · ') || '০ মিল') + '</span></span>' +
-            '<span class="entry-amt">' + fmt(t) + '</span>' +
+            '<span class="entry-amt">' + fmt(t) + '<span class="unit">মিল</span></span>' +
           '</button>';
       }).join('')
     : emptyState('bowl', 'এই মাসে মিল নেই', 'ক্যালেন্ডারে যেকোনো দিনে ট্যাপ করে সকাল, দুপুর, রাতের মিল লিখুন।', '');
@@ -365,7 +373,7 @@ function viewMeals() {
       '<div class="section">' +
         '<div class="section-head"><div class="section-title">দিন অনুযায়ী</div>' +
           '<span class="tiny muted bn">' + fmt(m.myMeals) + ' মিল</span></div>' +
-        '<div class="list">' + rows + '</div>' +
+        '<div class="day-list">' + rows + '</div>' +
       '</div>' +
     '</div>';
 }
@@ -407,7 +415,7 @@ function viewExpenses() {
         const tot = sumBy(g.items, i => i.amount);
         return '<div class="day-group"><div class="day-head"><b>' + dateLabel(g.date) + '</b>' +
           '<span class="day-total">' + money(tot) + '</span></div>' +
-          g.items.map(entryHTML).join('') + '</div>';
+          '<div class="day-list">' + g.items.map(entryHTML).join('') + '</div></div>';
       }).join('') + '</div>'
     : emptyState('bag', 'কোনো খরচ নেই', 'ঘর ভাড়া, ইন্টারনেট, যাতায়াত — যা খরচ করেছেন সেগুলো যোগ করুন।',
         '<button class="btn btn-primary" data-act="add" data-type="expense">' + ic('plus') + ' খরচ যোগ করুন</button>');
@@ -433,8 +441,13 @@ function viewExpenses() {
         '<div class="section-head"><div class="section-title">শেষ ৬ মাসের খরচ</div></div>' +
         '<div class="card card-pad"><div class="mini-bars">' +
           months.map((k, i) => {
-            const h = Math.max(3, Math.round((vals[i] / maxV) * 64));
-            return '<div class="mini-bar"><div class="bar" style="height:' + h + 'px"></div>' +
+            const h = Math.max(5, Math.round((vals[i] / maxV) * 66));
+            const short = vals[i] >= 1000
+              ? '৳' + fmt(Math.round(vals[i] / 100) / 10) + 'k'
+              : money(Math.round(vals[i]));
+            return '<div class="mini-bar' + (i === months.length - 1 ? ' is-cur' : '') + '" title="' + MONTHS_BN[Number(k.split('-')[1]) - 1] + ': ' + money(vals[i]) + '">' +
+              '<span class="val">' + short + '</span>' +
+              '<div class="bar" style="height:' + h + 'px"></div>' +
               '<span class="cap">' + MONTHS_SHORT[Number(k.split('-')[1]) - 1] + '</span></div>';
           }).join('') +
         '</div></div>' +
@@ -562,7 +575,7 @@ function viewSettings() {
       '<div class="card card-pad center">' +
         '<div class="brand-mark" style="margin:0 auto 10px">' + ic('bowl') + '</div>' +
         '<div class="bn" style="font-weight:600">MessMate</div>' +
-        '<div class="tiny muted bn" style="margin-top:3px">মেস লাইফের সব হিসাব এক জায়গায় · v1.3</div>' +
+        '<div class="tiny muted bn" style="margin-top:3px">মেস লাইফের সব হিসাব এক জায়গায় · v1.4</div>' +
         '<div class="tiny muted bn" style="margin-top:8px">ডেটা আপনার ফোনেই থাকে। Google Sheet যুক্ত করলে সেখানেও কপি হয়।</div>' +
       '</div>' +
     '</div>';
@@ -584,7 +597,7 @@ function viewSettings() {
       '</div>' +
     '</div>';
 
-  return '<div class="view">' + monthNavHTML() + profile + tools + sheetCard + rateCard + appearance + dataCard + about + '</div>';
+  return '<div class="view">' + profile + tools + sheetCard + rateCard + appearance + dataCard + about + '</div>';
 }
 
 /* =========================================================
@@ -622,17 +635,12 @@ function viewManager() {
       '</div>' +
     '</section>';
 
-  const stats = '' +
-    '<div class="stat-grid">' +
-      '<div class="stat"><span class="stat-icon">' + ic('bowl') + '</span><div class="stat-body">' +
-        '<div class="stat-val">' + fmt(c.totalMeals) + '</div><div class="stat-key">মোট মিল</div></div></div>' +
-      '<div class="stat"><span class="stat-icon green">' + ic('receipt') + '</span><div class="stat-body">' +
-        '<div class="stat-val">' + (c.rate > 0 ? money(c.rate) : '—') + '</div><div class="stat-key">মিল রেট</div></div></div>' +
-      '<div class="stat"><span class="stat-icon amber">' + ic('bag') + '</span><div class="stat-body">' +
-        '<div class="stat-val">' + money(c.bazar) + '</div><div class="stat-key">মেসের বাজার</div></div></div>' +
-      '<div class="stat"><span class="stat-icon rose">' + ic('users') + '</span><div class="stat-body">' +
-        '<div class="stat-val">' + fmt(c.list.length) + '</div><div class="stat-key">সদস্য</div></div></div>' +
-    '</div>';
+  const stats = '<div class="stat-grid">' +
+    statCard('bowl', '', 'মোট মিল', fmt(c.totalMeals)) +
+    statCard('receipt', 'green', 'মিল রেট', c.rate > 0 ? money(c.rate) : '—') +
+    statCard('bag', 'amber', 'মেসের বাজার', money(c.bazar)) +
+    statCard('users', 'rose', 'সদস্য', fmt(c.list.length)) +
+  '</div>';
 
   const rateHint = (c.rate === 0 && c.totalMeals > 0)
     ? '<div class="card card-pad" style="margin-top:12px;border-color:rgba(251,191,36,.35);background:rgba(251,191,36,.07)">' +
@@ -657,7 +665,7 @@ function viewManager() {
       '</button>';
   }).join('');
 
-  const memberList = '<div class="list">' + rows + '</div>';
+  const memberList = '<div class="day-list">' + rows + '</div>';
 
   const noMembers = (DB.members || []).length ? '' :
     '<div class="card card-pad center" style="margin-top:10px">' +
@@ -703,10 +711,16 @@ function render() {
   if (!app) return;
   const map = { home: viewHome, meals: viewMeals, expenses: viewExpenses, manager: viewManager, settings: viewSettings };
   app.innerHTML = (map[UI.view] || viewHome)();
-  $$('.tab').forEach(t => t.classList.toggle('is-on', t.dataset.nav === UI.view));
+  document.body.dataset.view = UI.view;
+  $$('.tab').forEach(t => {
+    const on = t.dataset.nav === UI.view;
+    t.classList.toggle('is-on', on);
+    if (on) t.setAttribute('aria-current', 'page');
+    else t.removeAttribute('aria-current');
+  });
   updateBrand();
   document.documentElement.dataset.theme = DB.settings.theme === 'light' ? 'light' : 'dark';
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', DB.settings.theme === 'light' ? '#f4f6fb' : '#080c14');
+  if (meta) meta.setAttribute('content', DB.settings.theme === 'light' ? '#f4f6fb' : '#070b12');
   updateSyncDot();
 }
