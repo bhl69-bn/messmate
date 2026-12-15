@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="description" content="MessMate — মেস লাইফের সব খরচ, মিল আর হিসাব এক জায়গায়।" />
-<meta name="theme-color" content="#070b12" />
+<meta name="theme-color" content="#0a0c10" />
 <title>MessMate — মেসের হিসাব</title>
 <script>
   /* থিম প্রথম পেইন্টেই সেট করুন — যাতে লাইট থিমে সাদা ফ্ল্যাশ না হয় */
@@ -21,7 +21,7 @@
     } catch (e) {}
     document.documentElement.setAttribute('data-theme', t);
     var m = document.querySelector('meta[name="theme-color"]');
-    if (m) m.setAttribute('content', t === 'light' ? '#f4f6fb' : '#070b12');
+    if (m) m.setAttribute('content', t === 'light' ? '#f6f7f9' : '#0a0c10');
   })();
 </script>
 <link rel="manifest" href="manifest.webmanifest" />
@@ -30,15 +30,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="assets/styles.css?v=1.4" />
+<link rel="stylesheet" href="assets/styles.css?v=1.5" />
 </head>
 <body>
-
-<div class="bg-blobs" aria-hidden="true">
-  <span class="blob b1"></span>
-  <span class="blob b2"></span>
-  <span class="blob b3"></span>
-</div>
 
 <header class="topbar">
   <div class="topbar-inner">
@@ -105,10 +99,10 @@
 
 <div id="toastRoot" class="toast-root" role="status" aria-live="polite"></div>
 
-<script src="assets/js/core.js?v=1.4"></script>
-<script src="assets/js/views.js?v=1.4"></script>
-<script src="assets/js/sheets.js?v=1.4"></script>
-<script src="assets/js/sync.js?v=1.4"></script>
-<script src="assets/js/main.js?v=1.4"></script>
+<script src="assets/js/core.js?v=1.5"></script>
+<script src="assets/js/views.js?v=1.5"></script>
+<script src="assets/js/sheets.js?v=1.5"></script>
+<script src="assets/js/sync.js?v=1.5"></script>
+<script src="assets/js/main.js?v=1.5"></script>
 </body>
 </html>
