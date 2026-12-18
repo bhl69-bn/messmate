@@ -429,12 +429,12 @@ function viewExpenses() {
    ========================================================= */
 function syncState() {
   const url = (DB.settings.sheetUrl || '').trim();
-  if (!url) return { cls: 'off', label: 'সেট করা হয়নি', text: 'Google Sheet এর সাথে যুক্ত করা হয়নি' };
+  if (!url) return { cls: 'off', label: 'সেট করা হয়নি', text: 'Google Sheet যুক্ত করা হয়নি — ফোন ও কম্পিউটারে একই হিসাব পেতে যুক্ত করুন' };
   if (DB.meta.lastSync) {
     const d = new Date(DB.meta.lastSync);
-    return { cls: 'ok', label: 'সিঙ্কড', text: 'সর্বশেষ সিঙ্ক: ' + d.toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) };
+    return { cls: 'ok', label: 'সিঙ্কড', text: 'শেষ সিঙ্ক: ' + d.toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) };
   }
-  return { cls: '', label: 'সংযুক্ত', text: 'এখনও সিঙ্ক করা হয়নি — "সিঙ্ক" চাপুন' };
+  return { cls: '', label: 'সংযুক্ত', text: 'এখনও সিঙ্ক করা হয়নি — "সিঙ্ক করুন" চাপুন' };
 }
 
 function viewSettings() {
@@ -465,6 +465,7 @@ function viewSettings() {
         '<span class="badge ' + st.cls + '">' + st.label + '</span></div>' +
       '<div class="card card-pad">' +
         '<div class="tiny muted bn" style="margin-bottom:12px">' + esc(st.text) + '</div>' +
+        '<div class="tiny muted bn" style="margin-bottom:12px">ফোন আর কম্পিউটার — দুটোতেই একই URL দিলে দুই জায়গায় একই হিসাব থাকবে।</div>' +
         '<div class="field"><label class="label" for="setSheetUrl">ওয়েব অ্যাপ URL</label>' +
           '<input class="input" id="setSheetUrl" data-set="sheetUrl" value="' + esc(DB.settings.sheetUrl) + '" placeholder="https://script.google.com/macros/s/…/exec" inputmode="url" spellcheck="false" autocapitalize="off" /></div>' +
         '<details class="adv"><summary>উন্নত সেটিংস <span>ঐচ্ছিক</span></summary>' +
@@ -531,13 +532,31 @@ function viewSettings() {
       '</div>' +
     '</div>';
 
+  const appCard = '' +
+    '<div class="setting-group">' +
+      '<div class="section-head"><div class="section-title">অ্যাপ</div>' +
+        '<span class="badge ' + (isStandalone() ? 'ok' : '') + '">' + (isStandalone() ? 'ইনস্টল করা' : 'ইনস্টল করুন') + '</span></div>' +
+      '<div class="card">' +
+        '<button class="setting-row" type="button" data-act="install" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left">' +
+          '<span style="display:flex;align-items:center;gap:11px"><span class="stat-icon">' + ic('phone') + '</span>' +
+            '<span><span class="lbl" style="display:block">ফোন ও কম্পিউটারে অ্যাপ</span><span class="hint">হোম স্ক্রিনে আইকন · ফুল স্ক্রিন · দ্রুত লোড</span></span></span>' +
+          '<span class="chev muted">' + ic('chevR') + '</span>' +
+        '</button>' +
+        '<button class="setting-row" type="button" data-act="install-help" style="width:100%;background:none;border:0;text-align:left">' +
+          '<span style="display:flex;align-items:center;gap:11px"><span class="stat-icon">' + ic('info') + '</span>' +
+            '<span><span class="lbl" style="display:block">কীভাবে ইনস্টল করবেন?</span><span class="hint">Android · iPhone · Windows / Mac</span></span></span>' +
+          '<span class="chev muted">' + ic('chevR') + '</span>' +
+        '</button>' +
+      '</div>' +
+    '</div>';
+
   const about = '' +
     '<div class="setting-group">' +
       '<div class="card card-pad center">' +
-        '<div class="brand-mark" style="margin:0 auto 10px">' + ic('bowl') + '</div>' +
+        '<div class="brand-mark" style="width:52px;height:52px;margin:0 auto 10px"><img src="assets/icon-192.png" alt="MessMate" width="52" height="52" /></div>' +
         '<div class="bn" style="font-weight:600">MessMate</div>' +
-        '<div class="tiny muted bn" style="margin-top:3px">মেস লাইফের সব হিসাব এক জায়গায় · v1.5</div>' +
-        '<div class="tiny muted bn" style="margin-top:8px">ডেটা আপনার ফোনেই থাকে। Google Sheet যুক্ত করলে সেখানেও কপি হয়।</div>' +
+        '<div class="tiny muted bn" style="margin-top:3px">মেস লাইফের সব হিসাব এক জায়গায় · v2.0</div>' +
+        '<div class="tiny muted bn" style="margin-top:8px">ডেটা আপনার ডিভাইসেই সেভ থাকে। Google Sheet যুক্ত করলে ফোন ও কম্পিউটারে সিঙ্ক হয়।</div>' +
       '</div>' +
     '</div>';
 
@@ -558,7 +577,7 @@ function viewSettings() {
       '</div>' +
     '</div>';
 
-  return '<div class="view">' + profile + rateCard + sheetCard + tools + dataCard + about + '</div>';
+  return '<div class="view">' + profile + rateCard + sheetCard + appCard + tools + dataCard + about + '</div>';
 }
 
 /* =========================================================
@@ -680,6 +699,6 @@ function render() {
   updateBrand();
   document.documentElement.dataset.theme = DB.settings.theme === 'light' ? 'light' : 'dark';
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', DB.settings.theme === 'light' ? '#f6f7f9' : '#0a0c10');
+  if (meta) meta.setAttribute('content', DB.settings.theme === 'light' ? '#faf7f3' : '#0e0c0a');
   updateSyncDot();
 }

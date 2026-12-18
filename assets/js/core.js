@@ -164,7 +164,7 @@ const DB_KEY = 'messmate.db.v1';
 
 function defaults() {
   return {
-    v: 2,
+    v: 3,
     settings: {
       messName: 'আমার মেস',
       userName: '',
@@ -182,7 +182,8 @@ function defaults() {
     meals: [],
     expenses: [],
     months: {},
-    meta: { lastSync: 0 }
+    deleted: [],
+    meta: { lastSync: 0, lastPull: 0, syncStatus: 'idle', settingsU: 0 }
   };
 }
 
@@ -200,7 +201,8 @@ function loadDB() {
     deposits: Array.isArray(saved.deposits) ? saved.deposits : [],
     meals: Array.isArray(saved.meals) ? saved.meals : [],
     expenses: Array.isArray(saved.expenses) ? saved.expenses : [],
-    months: saved.months && typeof saved.months === 'object' ? saved.months : {}
+    months: saved.months && typeof saved.months === 'object' ? saved.months : {},
+    deleted: Array.isArray(saved.deleted) ? saved.deleted : []
   };
 }
 
@@ -211,6 +213,116 @@ function saveDB(skipSync) {
   try { localStorage.setItem(DB_KEY, JSON.stringify(DB)); }
   catch (e) { console.warn('save failed', e); }
   if (!skipSync && typeof scheduleSync === 'function') scheduleSync();
+}
+
+/* ---------- sync stamps + tombstones ---------- */
+const SYNC_KINDS = ['members', 'deposits', 'meals', 'expenses'];
+
+/* প্রতিটি রেকর্ডের সর্বশেষ বদলের সময় (ms) */
+function recU(r) {
+  return num(r && r.u) || num(r && r.createdAt) || 0;
+}
+
+function touch(rec) {
+  if (rec) rec.u = Date.now();
+  return rec;
+}
+
+/* মুছে ফেলার দাগ রাখি — নাহলে অন্য ডিভাইস থেকে ডেটা ফিরে আসবে */
+function addTombstone(kind, id) {
+  if (!kind || !id) return;
+  DB.deleted = (DB.deleted || []).filter(t => !(t.k === kind && t.id === id));
+  DB.deleted.push({ k: kind, id: id, u: Date.now() });
+}
+
+function dropRecord(kind, id) {
+  if (!Array.isArray(DB[kind])) return;
+  DB[kind] = DB[kind].filter(x => x.id !== id);
+  addTombstone(kind, id);
+}
+
+/* ১২০ দিনের পুরোনো দাগ আর দরকার নেই */
+function pruneTombstones() {
+  const cutoff = Date.now() - 120 * 864e5;
+  DB.deleted = (DB.deleted || []).filter(t => num(t.u) >= cutoff);
+}
+
+/* অন্য ডিভাইসের স্ন্যাপশট মিলিয়ে নিই (নতুন জিতবে) */
+function mergeSnapshot(data) {
+  if (!data) return 0;
+  let changed = 0;
+
+  (data.deleted || []).forEach(t => {
+    if (!t || !t.k || !t.id) return;
+    const list = DB[t.k];
+    if (Array.isArray(list)) {
+      const rec = list.find(x => x.id === t.id);
+      if (rec && recU(rec) <= num(t.u)) {
+        DB[t.k] = list.filter(x => x.id !== t.id);
+        changed++;
+      }
+    }
+    const known = (DB.deleted || []).find(x => x.k === t.k && x.id === t.id);
+    if (!known || num(known.u) < num(t.u)) {
+      DB.deleted = (DB.deleted || []).filter(x => !(x.k === t.k && x.id === t.id));
+      DB.deleted.push({ k: t.k, id: t.id, u: num(t.u) });
+    }
+  });
+
+  /* মুছে ফেলার দাগ রেকর্ডের চেয়ে নতুন হলে পুরোনো রেকর্ড ফিরিয়ে আনি না */
+  const tombU = (kind, id) => {
+    const t = (DB.deleted || []).find(x => x.k === kind && x.id === id);
+    return t ? num(t.u) : 0;
+  };
+
+  SYNC_KINDS.forEach(k => {
+    const local = DB[k] || (DB[k] = []);
+    const byId = new Map(local.map(r => [r.id, r]));
+    (data[k] || []).forEach(r => {
+      if (!r || !r.id) return;
+      const cur = byId.get(r.id);
+      if (!cur) {
+        if (tombU(k, r.id) >= recU(r)) return;
+        local.push(r);
+        byId.set(r.id, r);
+        changed++;
+      } else if (recU(r) > recU(cur)) {
+        Object.assign(cur, r);
+        changed++;
+      }
+    });
+  });
+
+  (data.months || []).forEach(m => {
+    if (!m || !/^\d{4}-\d{2}$/.test(m.month || '')) return;
+    const cur = DB.months[m.month];
+    if (!cur) {
+      DB.months[m.month] = {
+        mode: m.mode === 'manual' ? 'manual' : 'auto',
+        messBazar: num(m.messBazar),
+        messMeals: num(m.messMeals),
+        rate: num(m.rate),
+        u: num(m.u)
+      };
+      changed++;
+    } else if (num(m.u) > num(cur.u)) {
+      cur.mode = m.mode === 'manual' ? 'manual' : 'auto';
+      cur.messBazar = num(m.messBazar);
+      cur.messMeals = num(m.messMeals);
+      cur.rate = num(m.rate);
+      cur.u = num(m.u);
+      changed++;
+    }
+  });
+
+  if (data.settings && num(data.settings.u) > num(DB.meta.settingsU)) {
+    if (data.settings.messName) DB.settings.messName = String(data.settings.messName).slice(0, 40);
+    if (data.settings.userName != null) DB.settings.userName = String(data.settings.userName).slice(0, 40);
+    DB.meta.settingsU = num(data.settings.u);
+    changed++;
+  }
+
+  return changed;
 }
 
 /* ---------- month config + math ---------- */
@@ -358,7 +470,8 @@ function seedDemo() {
       mode: 'auto',
       messBazar: 16500 + Math.round(Math.random() * 5000),
       messMeals: 880 + Math.round(Math.random() * 260),
-      rate: ''
+      rate: '',
+      u: Date.now() - back * 8e7
     };
 
     DB.deposits.push(

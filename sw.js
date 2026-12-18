@@ -1,5 +1,5 @@
 /* MessMate service worker — fast repeat loads (stale-while-revalidate) */
-const CACHE = 'messmate-v10';
+const CACHE = 'messmate-v12';
 const ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,7 @@ const ASSETS = [
   './assets/icon.svg',
   './assets/icon-192.png',
   './assets/icon-512.png',
+  './assets/icon-maskable-512.png',
   './assets/js/core.js',
   './assets/js/views.js',
   './assets/js/sheets.js',

@@ -2,6 +2,42 @@
    MessMate — event wiring + boot
    ========================================================= */
 
+/* ---------- install as app (phone + PC) ---------- */
+let installPrompt = null;
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  installPrompt = e;
+});
+
+window.addEventListener('appinstalled', () => {
+  installPrompt = null;
+  try { toast('অ্যাপ ইনস্টল হয়েছে'); } catch (e) {}
+});
+
+function isStandalone() {
+  return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+    navigator.standalone === true;
+}
+
+async function installApp() {
+  if (isStandalone()) { toast('অ্যাপ ইতিমধ্যে ইনস্টল করা আছে'); return; }
+  if (installPrompt) {
+    const ev = installPrompt;
+    installPrompt = null;
+    try {
+      ev.prompt();
+      const choice = await ev.userChoice;
+      if (choice && choice.outcome === 'accepted') toast('অ্যাপ ইনস্টল হচ্ছে…');
+      else openInstallHelp();
+    } catch (e) {
+      openInstallHelp();
+    }
+    return;
+  }
+  openInstallHelp();
+}
+
 function hasAnyData() {
   return DB.deposits.length + DB.meals.length + DB.expenses.length > 0;
 }
@@ -203,6 +239,14 @@ document.addEventListener('click', e => {
       openHelp();
       break;
 
+    case 'install':
+      installApp();
+      break;
+
+    case 'install-help':
+      openInstallHelp();
+      break;
+
     case 'sync-help':
       openSyncHelp();
       break;
@@ -286,7 +330,7 @@ function onSettingChange(e) {
   } else {
     saveDB(true);
   }
-  if (k === 'messName' || k === 'userName') updateBrand();
+  if (k === 'messName' || k === 'userName') { DB.meta.settingsU = Date.now(); updateBrand(); }
   if (k === 'sheetUrl' || k === 'sheetToken') updateSyncDot();
 }
 window.addEventListener('pagehide', () => { if (settingSaveTimer) flushSettingSave(); });
@@ -379,9 +423,39 @@ function boot() {
   updateSyncDot();
   maybeNotify();
 
+  /* হোম স্ক্রিন / ডেস্কটপ শর্টকাট */
+  const qa = q.get('add');
+  if (qa === 'meal') openMeal();
+  else if (qa === 'expense') openExpense();
+  else if (qa === 'deposit') openDeposit();
+
+  /* ব্রাউজার যেন ডেটা মুছে না ফেলে */
+  if (navigator.storage && navigator.storage.persist) {
+    navigator.storage.persist().catch(() => {});
+  }
+
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
+
+  /* অন্য ডিভাইসের ডেটা নামিয়ে আনি */
+  if (DB.settings.autoSync && sheetUrl()) {
+    setTimeout(() => syncNow(true), 900);
+    window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      if (!DB.settings.autoSync || !sheetUrl() || syncing) return;
+      if (document.querySelector('.sheet')) return;
+      syncNow(true);
+    }, 120000);
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    if (!DB.settings.autoSync || !sheetUrl() || syncing) return;
+    if (document.querySelector('.sheet')) return;
+    if (Date.now() - num(DB.meta.lastPull) < 20000) return;
+    syncNow(true);
+  });
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

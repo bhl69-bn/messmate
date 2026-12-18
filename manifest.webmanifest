@@ -1,19 +1,43 @@
 {
+  "id": "/",
   "name": "MessMate — মেসের হিসাব",
   "short_name": "MessMate",
   "description": "মেস লাইফের সব খরচ, মিল আর হিসাব এক জায়গায়।",
   "lang": "bn",
   "dir": "ltr",
-  "start_url": "./index.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#0a0c10",
-  "theme_color": "#0a0c10",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#0e0c0a",
+  "theme_color": "#0e0c0a",
+  "categories": ["finance", "productivity"],
+  "prefer_related_applications": false,
   "icons": [
     { "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
     { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "assets/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "মিল লিখুন",
+      "short_name": "মিল",
+      "url": "./?add=meal",
+      "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "খরচ যোগ করুন",
+      "short_name": "খরচ",
+      "url": "./?add=expense",
+      "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "টাকা জমা",
+      "short_name": "জমা",
+      "url": "./?add=deposit",
+      "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192" }]
+    }
   ]
 }

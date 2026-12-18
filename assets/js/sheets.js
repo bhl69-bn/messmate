@@ -177,9 +177,9 @@ function saveMember(fd) {
   if (!name) { toast('সদস্যের নাম দিন', 'err'); return; }
   if (id) {
     const mem = DB.members.find(m => m.id === id);
-    if (mem) mem.name = name;
+    if (mem) { mem.name = name; touch(mem); }
   } else {
-    DB.members.push({ id: uid(), name: name, active: true });
+    DB.members.push({ id: uid(), name: name, active: true, u: Date.now() });
   }
   saveDB(); closeSheet(); render();
   toast(id ? 'নাম আপডেট হয়েছে' : 'সদস্য যোগ হয়েছে');
@@ -199,6 +199,9 @@ function openDeleteMemberConfirm(id) {
 
 function deleteMember(id) {
   DB.members = (DB.members || []).filter(m => m.id !== id);
+  addTombstone('members', id);
+  DB.deposits.filter(d => (d.member || '') === id).forEach(d => { addTombstone('deposits', d.id); });
+  DB.meals.filter(m => (m.member || '') === id).forEach(m => { addTombstone('meals', m.id); });
   DB.deposits = DB.deposits.filter(d => (d.member || '') !== id);
   DB.meals = DB.meals.filter(m => (m.member || '') !== id);
   saveDB(); closeSheet(); render();
@@ -248,9 +251,9 @@ function saveDeposit(fd) {
   if (member) data.member = member; else delete data.member;
   if (id) {
     const d = DB.deposits.find(x => x.id === id);
-    if (d) Object.assign(d, data);
+    if (d) { Object.assign(d, data); touch(d); }
   } else {
-    DB.deposits.push({ id: uid(), createdAt: Date.now(), ...data });
+    DB.deposits.push({ id: uid(), createdAt: Date.now(), u: Date.now(), ...data });
   }
   UI.month = mkOf(date);
   saveDB(); closeSheet(); render();
@@ -321,14 +324,15 @@ function saveMeal(fd) {
   let entry = id ? DB.meals.find(x => x.id === id) : DB.meals.find(x => x.date === date && sameSlot(x));
 
   if (total <= 0) {
-    if (entry) { DB.meals = DB.meals.filter(x => x.id !== entry.id); saveDB(); closeSheet(); render(); toast('মিল মুছে ফেলা হয়েছে'); }
+    if (entry) { dropRecord('meals', entry.id); saveDB(); closeSheet(); render(); toast('মিল মুছে ফেলা হয়েছে'); }
     else toast('অন্তত একটি মিল দিন', 'err');
     return;
   }
   if (entry) {
     Object.assign(entry, { date, b, l, d, g });
+    touch(entry);
   } else {
-    const row = { id: uid(), date, b, l, d, g, createdAt: Date.now() };
+    const row = { id: uid(), date, b, l, d, g, createdAt: Date.now(), u: Date.now() };
     if (member) row.member = member;
     DB.meals.push(row);
   }
@@ -375,9 +379,9 @@ function saveExpense(fd) {
   };
   if (id) {
     const e = DB.expenses.find(x => x.id === id);
-    if (e) Object.assign(e, data);
+    if (e) { Object.assign(e, data); touch(e); }
   } else {
-    DB.expenses.push({ id: uid(), createdAt: Date.now(), ...data });
+    DB.expenses.push({ id: uid(), createdAt: Date.now(), u: Date.now(), ...data });
   }
   UI.month = mkOf(date);
   saveDB(); closeSheet(); render();
@@ -399,9 +403,9 @@ function openDeleteConfirm(kind, id) {
 }
 
 function deleteItem(kind, id) {
-  if (kind === 'deposit') DB.deposits = DB.deposits.filter(x => x.id !== id);
-  else if (kind === 'meal') DB.meals = DB.meals.filter(x => x.id !== id);
-  else DB.expenses = DB.expenses.filter(x => x.id !== id);
+  if (kind === 'deposit') dropRecord('deposits', id);
+  else if (kind === 'meal') dropRecord('meals', id);
+  else dropRecord('expenses', id);
   saveDB(); closeSheet(); render();
   toast('মুছে ফেলা হয়েছে');
 }
@@ -492,6 +496,7 @@ function saveRate(fd) {
   } else {
     cfg.rate = round2(num(fd.get('rate')));
   }
+  cfg.u = Date.now();
   saveDB(); closeSheet(); render();
   toast('মিল রেট সেভ হয়েছে');
 }
@@ -538,6 +543,36 @@ function openSyncHelp() {
       '<div style="display:flex;gap:8px;margin-top:16px">' +
         '<button class="btn btn-ghost" type="button" data-act="close-sheet" style="flex:1">বন্ধ</button>' +
         '<button class="btn btn-primary" type="button" data-act="test" style="flex:1">আবার টেস্ট</button>' +
+      '</div>'
+  });
+}
+
+function openInstallHelp() {
+  openSheet({
+    title: 'ফোনে ও কম্পিউটারে অ্যাপ',
+    body: '' +
+      (isStandalone()
+        ? '<div class="card card-pad" style="margin-bottom:14px;box-shadow:none">' +
+            '<div class="bn" style="font-size:13.5px;font-weight:600;color:var(--accent)">অ্যাপ ইনস্টল করা আছে</div>' +
+            '<div class="bn tiny muted" style="margin-top:3px">আপনি এখন অ্যাপের মতোই ব্যবহার করছেন।</div>' +
+          '</div>'
+        : '') +
+      '<div class="bn" style="font-size:13px;color:var(--muted);line-height:1.6;margin-bottom:14px">' +
+        'MessMate যেকোনো ফোন বা কম্পিউটারে আলাদা অ্যাপের মতো ইনস্টল করা যায় — ব্রাউজারের অ্যাড্রেস বার ছাড়াই খুলবে, হোম স্ক্রিনে আইকন থাকবে।</div>' +
+      '<div class="install-list">' +
+        '<div class="install-item"><span class="stat-icon">' + ic('phone') + '</span><div><div class="lbl">Android (Chrome)</div>' +
+          '<div class="hint">উপরে ডান দিকের ⋮ মেনু → <b>Install app</b> বা <b>Add to Home screen</b></div></div></div>' +
+        '<div class="install-item"><span class="stat-icon">' + ic('phone') + '</span><div><div class="lbl">iPhone / iPad (Safari)</div>' +
+          '<div class="hint">নিচের Share (⬆️) বাটন → <b>Add to Home Screen</b></div></div></div>' +
+        '<div class="install-item"><span class="stat-icon">' + ic('building') + '</span><div><div class="lbl">Windows / Mac (Chrome, Edge)</div>' +
+          '<div class="hint">অ্যাড্রেস বারের ডান পাশে <b>Install</b> আইকনে ক্লিক করুন, নয়তো মেনু → <b>Install MessMate</b></div></div></div>' +
+      '</div>' +
+      '<div class="card card-pad" style="margin-top:14px;box-shadow:none">' +
+        '<div class="tiny muted bn">ইনস্টল করা অ্যাপেও ডেটা একই থাকে। ফোন আর কম্পিউটারে একই Google Sheet URL দিলে দুই জায়গায় একই হিসাব সিঙ্ক হবে।</div>' +
+      '</div>' +
+      '<div style="display:flex;gap:8px;margin-top:16px">' +
+        '<button class="btn btn-ghost" type="button" data-act="close-sheet" style="flex:1">বন্ধ</button>' +
+        (isStandalone() ? '' : '<button class="btn btn-primary" type="button" data-act="install" style="flex:1">' + ic('download') + ' ইনস্টল</button>') +
       '</div>'
   });
 }

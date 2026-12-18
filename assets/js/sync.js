@@ -4,7 +4,7 @@
 
 let syncTimer = null;
 let syncing = false;
-const SYNC_VERSION = '1.2';
+const SYNC_VERSION = '2.0';
 
 function sheetUrl() { return normalizeSheetUrl(DB.settings.sheetUrl || ''); }
 
@@ -28,7 +28,43 @@ function scheduleSync() {
   if (!DB.settings.autoSync) return;
   if (!sheetUrl()) return;
   clearTimeout(syncTimer);
-  syncTimer = setTimeout(() => syncNow(true), 2200);
+  syncTimer = setTimeout(() => pushNow(true), 2200);
+}
+
+/* ---------- raw snapshot (দুই ডিভাইসের মধ্যে বিনিময়ের জন্য) ---------- */
+function rawSnapshot() {
+  return {
+    messName: DB.settings.messName || '',
+    userName: DB.settings.userName || '',
+    settingsU: num(DB.meta.settingsU),
+    members: (DB.members || []).map(m => ({
+      id: m.id, name: m.name || '', active: m.active !== false, u: recU(m)
+    })),
+    deposits: DB.deposits.map(d => ({
+      id: d.id, date: d.date, memberId: d.member || '',
+      amount: round2(num(d.amount)), method: d.method || '', note: d.note || '', u: recU(d)
+    })),
+    meals: DB.meals.map(m => ({
+      id: m.id, date: m.date, memberId: m.member || '',
+      b: num(m.b), l: num(m.l), d: num(m.d), g: num(m.g), u: recU(m)
+    })),
+    expenses: DB.expenses.map(e => ({
+      id: e.id, date: e.date, amount: round2(num(e.amount)),
+      cat: e.cat || 'other', note: e.note || '', u: recU(e)
+    })),
+    months: Object.keys(DB.months || {}).map(mk => {
+      const c = DB.months[mk] || {};
+      return {
+        month: mk,
+        mode: c.mode === 'manual' ? 'manual' : 'auto',
+        messBazar: num(c.messBazar),
+        messMeals: num(c.messMeals),
+        rate: num(c.rate),
+        u: num(c.u)
+      };
+    }).filter(m => m.u > 0),
+    deleted: (DB.deleted || []).map(t => ({ k: t.k, id: t.id, u: num(t.u) }))
+  };
 }
 
 /* ---------- payload ---------- */
@@ -129,11 +165,44 @@ function buildPayload() {
     token: DB.settings.sheetToken || '',
     messName: DB.settings.messName || '',
     generatedAt: new Date().toISOString(),
-    members, deposits, meals, expenses, monthly, manager, daily
+    members, deposits, meals, expenses, monthly, manager, daily,
+    data: rawSnapshot()
   };
 }
 
-/* ---------- sync ---------- */
+/* ---------- push only (এক দিক: এই ডিভাইস → শিট) ---------- */
+async function pushNow(silent) {
+  const url = sheetUrl();
+  if (!url) {
+    if (!silent) toast('আগে সেটিংসে Google Sheet URL দিন', 'err');
+    return;
+  }
+  if (syncing) return;
+
+  syncing = true;
+  setSyncBusy(true);
+  try {
+    const result = await postSnapshot(url, buildPayload());
+    DB.meta.lastSync = Date.now();
+    DB.meta.syncStatus = 'ok';
+    pruneTombstones();
+    saveDB(true);
+    updateSyncDot();
+    if (!silent) toast(result.verified ? 'Google Sheet এ পাঠানো হয়েছে' : 'শিটে পাঠানো হয়েছে — Google Sheet খুলে দেখুন');
+    if (UI.view === 'settings') render();
+  } catch (err) {
+    DB.meta.syncStatus = 'err';
+    saveDB(true);
+    updateSyncDot();
+    if (!silent) toast('সিঙ্ক ব্যর্থ: ' + (err.message || 'নেটওয়ার্ক সমস্যা'), 'err');
+    else console.warn('push failed', err);
+  } finally {
+    syncing = false;
+    setSyncBusy(false);
+  }
+}
+
+/* ---------- full sync (শিট → এই ডিভাইস → শিট) ---------- */
 async function syncNow(silent) {
   const url = sheetUrl();
   if (!url) {
@@ -144,22 +213,72 @@ async function syncNow(silent) {
 
   syncing = true;
   setSyncBusy(true);
+  let merged = 0;
+  let pullOk = false;
+  let oldScript = false;
+  let pullErr = null;
 
   try {
-    const result = await postSnapshot(url, buildPayload());
+    let remote = null;
+    try {
+      remote = await pullSnapshot(url);
+    } catch (e) {
+      pullErr = e;
+    }
 
+    if (remote && remote.ok) {
+      if (!remote.data) {
+        oldScript = true;
+      } else {
+        pullOk = true;
+        merged = mergeSnapshot(remote.data);
+        pruneTombstones();
+        DB.meta.lastPull = Date.now();
+        if (merged) saveDB(true);
+        if (merged) {
+          applyTheme();
+          updateBrand();
+          render();
+        }
+      }
+    }
+
+    /* এই ডিভাইসের নতুন ডেটাও শিটে তুলে দিই */
+    const result = await postSnapshot(url, buildPayload());
     DB.meta.lastSync = Date.now();
-    DB.meta.syncStatus = 'ok';
+    DB.meta.syncStatus = pullOk ? 'ok' : 'warn';
     saveDB(true);
     updateSyncDot();
-    if (!silent) toast(result.verified ? 'Google Sheet এ সিঙ্ক হয়েছে' : 'শিটে পাঠানো হয়েছে — Google Sheet খুলে দেখুন');
+
     if (UI.view === 'settings') render();
+
+    if (!silent) {
+      if (oldScript) {
+        toast('স্ক্রিপ্ট পুরোনো — নতুন Code.gs দিয়ে আবার Deploy করুন', 'err');
+        openSyncHelp();
+      } else if (merged) {
+        toast('সিঙ্ক হয়েছে · ' + fmt(merged) + 'টি আপডেট এসেছে');
+      } else if (!result.verified) {
+        toast('শিটে পাঠানো হয়েছে — Google Sheet খুলে দেখুন');
+      } else {
+        toast('সব ডেটা মিলে গেছে');
+      }
+    } else if (oldScript) {
+      console.warn('Sheet script is older than ' + SYNC_VERSION);
+    }
   } catch (err) {
     DB.meta.syncStatus = 'err';
     saveDB(true);
     updateSyncDot();
-    if (!silent) toast('সিঙ্ক ব্যর্থ: ' + (err.message || 'নেটওয়ার্ক সমস্যা'), 'err');
-    else console.warn('sync failed', err);
+    if (UI.view === 'settings') render();
+    if (!silent) {
+      const msg = (err && err.message && err.message !== 'Failed to fetch')
+        ? err.message
+        : 'নেটওয়ার্ক বা অ্যাক্সেস সমস্যা — সেটিংসে টেস্ট চাপুন';
+      toast('সিঙ্ক ব্যর্থ: ' + msg, 'err');
+    } else {
+      console.warn('sync failed', err);
+    }
   } finally {
     syncing = false;
     setSyncBusy(false);
@@ -213,10 +332,11 @@ function checkSheetUrl(url) {
   }
 }
 
-/* ---------- connection test (JSONP first, fetch fallback) ---------- */
-function jsonpPing(url, token, timeoutMs) {
+/* ---------- data transfer ---------- */
+/* Apps Script CORS হেডার দেয় না, তাই পড়ার পথ JSONP */
+function jsonpCall(src, timeoutMs) {
   return new Promise(function (resolve, reject) {
-    const cb = '__mmPing' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const cb = '__mmCb' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const s = document.createElement('script');
     let done = false;
     const timer = setTimeout(function () { finish(new Error('সময় শেষ হয়েছে')); }, timeoutMs || 10000);
@@ -232,25 +352,36 @@ function jsonpPing(url, token, timeoutMs) {
 
     window[cb] = function (data) { finish(null, data); };
     s.onerror = function () { finish(new Error('স্ক্রিপ্ট লোড হয়নি')); };
-    s.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'action=ping&token=' +
-      encodeURIComponent(token || '') + '&callback=' + cb + '&_=' + Date.now();
+    s.src = src + (src.indexOf('?') >= 0 ? '&' : '?') + 'callback=' + cb;
     document.head.appendChild(s);
   });
 }
 
-async function fetchPing(url, token, timeoutMs) {
-  const sep = url.indexOf('?') >= 0 ? '&' : '?';
+async function fetchJSON(url, timeoutMs) {
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs || 10000) : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs || 15000) : null;
   try {
-    const res = await fetch(url + sep + 'action=ping&token=' + encodeURIComponent(token || ''), {
-      method: 'GET', redirect: 'follow', cache: 'no-store',
-      signal: ctrl ? ctrl.signal : undefined
-    });
+    const res = await fetch(url, { method: 'GET', redirect: 'follow', cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
     return JSON.parse(await res.text());
   } finally {
     if (timer) clearTimeout(timer);
   }
+}
+
+function pullSnapshot(url) {
+  const sep = url.indexOf('?') >= 0 ? '&' : '?';
+  const q = sep + 'action=pull&token=' + encodeURIComponent(DB.settings.sheetToken || '') + '&_=' + Date.now();
+  return jsonpCall(url + q, 20000).catch(() => fetchJSON(url + q, 20000));
+}
+
+function jsonpPing(url, token, timeoutMs) {
+  const sep = url.indexOf('?') >= 0 ? '&' : '?';
+  return jsonpCall(url + sep + 'action=ping&token=' + encodeURIComponent(token || '') + '&_=' + Date.now(), timeoutMs || 10000);
+}
+
+async function fetchPing(url, token, timeoutMs) {
+  const sep = url.indexOf('?') >= 0 ? '&' : '?';
+  return fetchJSON(url + sep + 'action=ping&token=' + encodeURIComponent(token || ''), timeoutMs || 10000);
 }
 
 async function probeReachable(url) {
@@ -378,8 +509,12 @@ function importBackup() {
 
 function clearAllData() {
   const keep = { ...DB.settings };
+  const old = { members: DB.members, deposits: DB.deposits, meals: DB.meals, expenses: DB.expenses };
+  const oldMeta = { ...DB.meta };
   DB = defaults();
   DB.settings = keep;
+  DB.meta = { ...oldMeta, settingsU: Date.now() };
+  SYNC_KINDS.forEach(k => (old[k] || []).forEach(r => addTombstone(k, r.id)));
   saveDB();
   closeSheet();
   render();
@@ -388,8 +523,10 @@ function clearAllData() {
 
 function loadDemo() {
   const keep = { ...DB.settings };
+  const old = { members: DB.members, deposits: DB.deposits, meals: DB.meals, expenses: DB.expenses };
   DB = defaults();
   DB.settings = keep;
+  SYNC_KINDS.forEach(k => (old[k] || []).forEach(r => addTombstone(k, r.id)));
   seedDemo();
   closeSheet();
   UI.month = addMonths(nowMonth(), -1);
@@ -401,5 +538,5 @@ function loadDemo() {
 function applyTheme() {
   document.documentElement.dataset.theme = DB.settings.theme === 'light' ? 'light' : 'dark';
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', DB.settings.theme === 'light' ? '#f4f6fb' : '#080c14');
+  if (meta) meta.setAttribute('content', DB.settings.theme === 'light' ? '#faf7f3' : '#0e0c0a');
 }

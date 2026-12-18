@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="MessMate">
+  <rect width="512" height="512" fill="#EF4E0B"/>
+  <path fill="#FFFDFB" d="M256 56C176 56 118 128 118 226c0 80 48 136 100 152-4 42-10 90-24 134h124c-14-44-20-92-24-134 52-16 100-72 100-152 0-98-58-170-138-170Z"/>
+  <path fill="none" stroke="#EF4E0B" stroke-width="21" stroke-linecap="round" d="M166 292c18 44 50 66 86 66 36 0 70-22 90-62"/>
+  <circle cx="333" cy="273" r="19" fill="none" stroke="#EF4E0B" stroke-width="21"/>
+</svg>
