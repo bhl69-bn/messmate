@@ -61,4 +61,7 @@ python pc-app\build.py            # → dist\MessMate-Setup-2.0.exe + dist\MessM
   **এই ফাইলটি মুছবেন না** — ভবিষ্যতের APK আপডেট একই key দিয়ে সাইন না করলে ফোনে "App not installed"
   আসবে আর আগের ডেটা হারাবেন। Key-এর তথ্য `android-app/keystore/README.txt`-এ আছে।
 - PC-অ্যাপ Electron দিয়ে বানানো; বিল্ডের জন্য দরকারি Electron zip, NSIS আর `rcedit` এই মেশিনেই ক্যাশ/ইনস্টল আছে।
-- আসল লোগো (`image.png`) পেলে `assets/`-এ রেখে আইকন বদলে আবার বিল্ড করুন।
+- আসল লোগো (`assets/image.png`) থেকে আইকন তৈরি হয়। আরও পরিষ্কার ভেক্টর রেন্ডারের জন্য
+  `assets/logo-master.png` (আপনার `MESSMATE LOGO.ai` থেকে 1024px-এ রেন্ডার করা) ব্যবহার হয়;
+  লোগো বদলালে `python tools\make-icons.py` চালিয়ে আবার বিল্ড করুন।
+- লোগোর নিজের কমলা রঙ `#EB4903` — অ্যাপের বাটন/হেডারে আগের কমলা প্যালেটই আছে।

@@ -1,5 +1,5 @@
 /* MessMate service worker — fast repeat loads (stale-while-revalidate) */
-const CACHE = 'messmate-v12';
+const CACHE = 'messmate-v13';
 const ASSETS = [
   './',
   './index.html',
