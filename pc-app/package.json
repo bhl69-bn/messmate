@@ -1,0 +1,9 @@
+{
+  "name": "messmate",
+  "productName": "MessMate",
+  "version": "2.0.0",
+  "description": "MessMate — মেসের হিসাব",
+  "main": "main.js",
+  "private": true,
+  "author": "MessMate"
+}

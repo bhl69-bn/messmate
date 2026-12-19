@@ -1,3 +1,9 @@
 ﻿messmate-deploy.zip
 .DS_Store
 Thumbs.db
+
+# native app build output / dependencies (the built files live in dist/ on disk)
+dist/
+android-app/build/
+pc-app/build/
+pc-app/tools/node_modules/
